@@ -51,8 +51,7 @@ guard &
 # 3) Clean stale X locks, start VNC on :1
 vncserver -kill :1 >/dev/null 2>&1
 rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 /tmp/.X11-unix/X1-lock
-vncserver :1 -localhost no -SecurityTypes None -depth 16 -geometry 1024x768 \
-  -FrameRate 30 -CompareFB 1 -ZlibLevel 6 --I-KNOW-THIS-IS-INSECURE
+vncserver :1 -localhost no -SecurityTypes None -depth 16 -geometry 1024x768 --I-KNOW-THIS-IS-INSECURE
 
 # 4) noVNC websocket proxy; heartbeat keeps idle sockets from being dropped by the proxy
 cd /root
