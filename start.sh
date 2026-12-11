@@ -19,7 +19,7 @@
 # 2) Memory guard: keep the whole container from hitting the limit
 guard() {
   local last_log=0
-  while sleep 15; do
+  while sleep 4; do
     local used limit
     if [ -r /sys/fs/cgroup/memory.max ] && [[ "$(cat /sys/fs/cgroup/memory.max)" =~ ^[0-9]+$ ]]; then
       limit=$(cat /sys/fs/cgroup/memory.max)
@@ -33,9 +33,9 @@ guard() {
     fi
     local pct=$((used * 100 / limit))
     # drop page cache early (harmless, cheap)
-    if [ "$pct" -ge 60 ]; then sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; fi
+    if [ "$pct" -ge 55 ]; then sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; fi
     # still high: kill Firefox content processes (tabs show "crashed", reload them) instead of letting the whole container die
-    if [ "$pct" -ge 85 ]; then
+    if [ "$pct" -ge 72 ]; then
       echo "[guard] memory ${pct}% - killing Firefox content processes"
       pkill -9 -f 'firefox.*-contentproc' 2>/dev/null
     fi
@@ -46,6 +46,8 @@ guard() {
     fi
   done
 }
+echo "[guard] boot: $(grep -E "MemTotal|SwapTotal" /proc/meminfo | tr -s " " | tr "\n" " ") swapon: $(swapon --show --noheadings | tr "\n" ";")"
+sysctl -w vm.swappiness=100 >/dev/null 2>&1
 guard &
 
 # 3) Clean stale X locks, start VNC on :1
