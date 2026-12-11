@@ -1,6 +1,12 @@
 #!/bin/bash
 # Start script: VNC + noVNC + memory guard. Lines tagged [guard] are diagnostics in the deploy logs.
 
+# 0) Grow the existing zram swap (compressed RAM) so more fits before memory runs out
+if [ -e /sys/block/zram0/disksize ]; then
+  swapoff /dev/zram0 2>/dev/null && echo 1 > /sys/block/zram0/reset 2>/dev/null \
+    && echo 1G > /sys/block/zram0/disksize 2>/dev/null && mkswap /dev/zram0 >/dev/null 2>&1 \
+    && swapon -p 100 /dev/zram0 2>/dev/null && echo "[guard] zram resized to 1G" || { swapon -p 100 /dev/zram0 2>/dev/null; echo "[guard] zram resize failed"; }
+fi
 # 1) Try to add compressed/disk swap as a buffer (best effort, may be refused by the platform)
 (
   if [ "$(swapon --show --noheadings | wc -l)" = "0" ]; then
@@ -18,8 +24,8 @@
 
 # 2) Memory guard: keep the whole container from hitting the limit
 guard() {
-  local last_log=0
-  while sleep 4; do
+  local last_log=0 last_kill=0
+  while sleep 2; do
     local used limit
     if [ -r /sys/fs/cgroup/memory.max ] && [[ "$(cat /sys/fs/cgroup/memory.max)" =~ ^[0-9]+$ ]]; then
       limit=$(cat /sys/fs/cgroup/memory.max)
@@ -34,10 +40,13 @@ guard() {
     local pct=$((used * 100 / limit))
     # drop page cache early (harmless, cheap)
     if [ "$pct" -ge 55 ]; then sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; fi
-    # still high: kill Firefox content processes (tabs show "crashed", reload them) instead of letting the whole container die
-    if [ "$pct" -ge 72 ]; then
-      echo "[guard] memory ${pct}% - killing Firefox content processes"
-      pkill -9 -f 'firefox.*-contentproc' 2>/dev/null
+    # critical only: kill the single biggest Firefox tab process (not all of them), at most once per 20s
+    local t; t=$(date +%s)
+    if [ "$pct" -ge 90 ] && [ $((t - last_kill)) -ge 20 ]; then
+      last_kill=$t
+      local pid; pid=$(ps -eo rss,pid,args --sort=-rss | awk '/-contentproc/{print $2; exit}')
+      echo "[guard] memory ${pct}% - killing biggest Firefox tab process ${pid}"
+      [ -n "$pid" ] && kill -9 "$pid" 2>/dev/null
     fi
     local now; now=$(date +%s)
     if [ $((now - last_log)) -ge 60 ]; then
