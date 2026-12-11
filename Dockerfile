@@ -22,6 +22,15 @@ RUN mkdir -p /usr/lib/firefox/browser/defaults/preferences && printf '%s\n' \
  > /usr/lib/firefox/browser/defaults/preferences/lean.js
 RUN apt update -y && apt install -y xubuntu-icon-theme
 RUN touch /root/.Xauthority
+# Lighter desktop: no compositor, no unneeded autostart daemons
+RUN mkdir -p /root/.config/xfce4/xfconf/xfce-perchannel-xml && printf '%s\n' \
+ '<?xml version="1.0" encoding="UTF-8"?>' \
+ '<channel name="xfwm4" version="1.0"><property name="general" type="empty">' \
+ '<property name="use_compositing" type="bool" value="false"/></property></channel>' \
+ > /root/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+RUN mkdir -p /root/.config/autostart && for f in xfce4-power-manager xfce4-screensaver light-locker xfce4-notifyd print-applet xfce4-clipman-plugin blueman; do printf '[Desktop Entry]\nHidden=true\n' > /root/.config/autostart/$f.desktop; done
+# noVNC: autoconnect, scale to window, low quality/high compression for speed
+RUN printf '<meta http-equiv="refresh" content="0;url=vnc.html?autoconnect=true&resize=scale&quality=4&compression=7">' > /usr/share/novnc/index.html
 EXPOSE 5901
 EXPOSE 6080
-CMD bash -c "vncserver -kill :1 >/dev/null 2>&1; rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 /tmp/.X11-unix/X1-lock; vncserver :1 -localhost no -SecurityTypes None -geometry 1024x768 --I-KNOW-THIS-IS-INSECURE && openssl req -new -subj "/C=JP" -x509 -days 365 -nodes -out self.pem -keyout self.pem && websockify -D --web=/usr/share/novnc/ --cert=self.pem 6080 localhost:5901 && tail -f /dev/null"
+CMD bash -c "vncserver -kill :1 >/dev/null 2>&1; rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 /tmp/.X11-unix/X1-lock; vncserver :1 -localhost no -SecurityTypes None -depth 16 -geometry 1024x768 --I-KNOW-THIS-IS-INSECURE && openssl req -new -subj "/C=JP" -x509 -days 365 -nodes -out self.pem -keyout self.pem && websockify -D --web=/usr/share/novnc/ --cert=self.pem 6080 localhost:5901 && tail -f /dev/null"
