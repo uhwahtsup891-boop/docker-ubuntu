@@ -10,6 +10,16 @@ RUN echo 'Pin: release o=LP-PPA-mozillateam' >> /etc/apt/preferences.d/mozilla-f
 RUN echo 'Pin-Priority: 1001' >> /etc/apt/preferences.d/mozilla-firefox
 RUN echo 'Unattended-Upgrade::Allowed-Origins:: "LP-PPA-mozillateam:jammy";' | tee /etc/apt/apt.conf.d/51unattended-upgrades-firefox
 RUN apt update -y && apt install -y firefox
+RUN mkdir -p /usr/lib/firefox/browser/defaults/preferences && printf '%s\n' \
+ 'pref("dom.ipc.processCount", 1);' \
+ 'pref("fission.autostart", false);' \
+ 'pref("browser.cache.disk.enable", false);' \
+ 'pref("browser.cache.memory.capacity", 32768);' \
+ 'pref("browser.sessionhistory.max_total_viewers", 0);' \
+ 'pref("browser.tabs.unloadOnLowMemory", true);' \
+ 'pref("media.memory_cache_max_size", 16384);' \
+ 'pref("browser.startup.homepage_override.mstone", "ignore");' \
+ > /usr/lib/firefox/browser/defaults/preferences/lean.js
 RUN apt update -y && apt install -y xubuntu-icon-theme
 RUN touch /root/.Xauthority
 EXPOSE 5901
