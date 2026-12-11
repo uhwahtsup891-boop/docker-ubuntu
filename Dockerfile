@@ -19,6 +19,20 @@ RUN mkdir -p /usr/lib/firefox/browser/defaults/preferences && printf '%s\n' \
  'pref("browser.tabs.unloadOnLowMemory", true);' \
  'pref("media.memory_cache_max_size", 16384);' \
  'pref("browser.startup.homepage_override.mstone", "ignore");' \
+ 'pref("browser.sessionstore.max_tabs_undo", 0);' \
+ 'pref("browser.sessionstore.interval", 120000);' \
+ 'pref("browser.safebrowsing.malware.enabled", false);' \
+ 'pref("browser.safebrowsing.phishing.enabled", false);' \
+ 'pref("browser.safebrowsing.downloads.enabled", false);' \
+ 'pref("datareporting.healthreport.uploadEnabled", false);' \
+ 'pref("toolkit.telemetry.enabled", false);' \
+ 'pref("extensions.pocket.enabled", false);' \
+ 'pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);' \
+ 'pref("image.mem.max_decoded_image_kb", 65536);' \
+ 'pref("layers.acceleration.disabled", true);' \
+ 'pref("gfx.canvas.accelerated", false);' \
+ 'pref("javascript.options.mem.high_water_mark", 64);' \
+ 'pref("general.smoothScroll", false);' \
  > /usr/lib/firefox/browser/defaults/preferences/lean.js
 RUN apt update -y && apt install -y xubuntu-icon-theme
 RUN touch /root/.Xauthority
@@ -33,4 +47,6 @@ RUN mkdir -p /root/.config/autostart && for f in xfce4-power-manager xfce4-scree
 RUN printf '<meta http-equiv="refresh" content="0;url=vnc.html?autoconnect=true&resize=scale&quality=4&compression=7">' > /usr/share/novnc/index.html
 EXPOSE 5901
 EXPOSE 6080
-CMD bash -c "vncserver -kill :1 >/dev/null 2>&1; rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 /tmp/.X11-unix/X1-lock; vncserver :1 -localhost no -SecurityTypes None -depth 16 -geometry 1024x768 --I-KNOW-THIS-IS-INSECURE && openssl req -new -subj "/C=JP" -x509 -days 365 -nodes -out self.pem -keyout self.pem && websockify -D --web=/usr/share/novnc/ --cert=self.pem 6080 localhost:5901 && tail -f /dev/null"
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
+CMD ["/bin/bash", "/start.sh"]
